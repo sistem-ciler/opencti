@@ -9,6 +9,7 @@ import WidgetListCoreObjects from '../../../../components/dashboard/WidgetListCo
 import Loader, { LoaderVariant } from '../../../../components/Loader';
 import type { Widget, WidgetColumn } from '../../../../utils/widget/widget';
 import { FilterGroup, OrderingMode, StixCoreObjectsListQuery, StixCoreObjectsOrdering } from './__generated__/StixCoreObjectsListQuery.graphql';
+import useWidgetAutoRefresh from 'src/utils/hooks/useWidgetAutoRefresh';
 
 export const stixCoreObjectsListQuery = graphql`
   query StixCoreObjectsListQuery(
@@ -455,6 +456,7 @@ interface StixCoreObjectsListProps {
   widgetId: string;
   startDate?: string | null | undefined;
   endDate?: string | null | undefined;
+  autoRefresh?: number | null;
 }
 
 const DATA_SELECTION_TYPES = ['Stix-Core-Object'];
@@ -469,6 +471,7 @@ const StixCoreObjectsList = ({
   widgetId,
   startDate,
   endDate,
+  autoRefresh = null,
 }: StixCoreObjectsListProps) => {
   const { t_i18n } = useFormatter();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -498,6 +501,8 @@ const StixCoreObjectsList = ({
   useEffect(() => {
     reloadData();
   }, [reloadData]);
+
+  useWidgetAutoRefresh(reloadData, autoRefresh);
 
   return (
     <WidgetContainer

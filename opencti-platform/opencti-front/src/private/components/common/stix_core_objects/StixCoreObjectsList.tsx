@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { ReactNode, useRef } from 'react';
 import { graphql } from 'react-relay';
 import { getDefaultWidgetColumns } from '../../widgets/WidgetListsDefaultColumns';
 import { useFormatter } from '../../../../components/i18n';
@@ -8,6 +8,8 @@ import WidgetContainer from '../../../../components/dashboard/WidgetContainer';
 import WidgetNoData from '../../../../components/dashboard/WidgetNoData';
 import WidgetListCoreObjects from '../../../../components/dashboard/WidgetListCoreObjects';
 import Loader, { LoaderVariant } from '../../../../components/Loader';
+import type { Widget, WidgetColumn } from '../../../../utils/widget/widget';
+import { StixCoreObjectsListQuery$data } from './__generated__/StixCoreObjectsListQuery.graphql';
 
 export const stixCoreObjectsListQuery = graphql`
   query StixCoreObjectsListQuery(
@@ -415,6 +417,18 @@ export const stixCoreObjectsListQuery = graphql`
   }
 `;
 
+interface StixCoreObjectsListProps {
+  title?: string;
+  variant?: string;
+  height?: number;
+  startDate?: string | null | undefined;
+  endDate?: string | null | undefined;
+  dataSelection: Widget['dataSelection'];
+  widgetId: string;
+  parameters?: { title?: string };
+  popover?: ReactNode;
+}
+
 const StixCoreObjectsList = ({
   title,
   variant,
@@ -425,7 +439,7 @@ const StixCoreObjectsList = ({
   widgetId,
   parameters = {},
   popover,
-}) => {
+}: StixCoreObjectsListProps) => {
   const { t_i18n } = useFormatter();
   const selection = dataSelection[0];
   const columns = selection.columns ?? getDefaultWidgetColumns('entities');
@@ -459,7 +473,9 @@ const StixCoreObjectsList = ({
             orderMode: selection.sort_mode ?? 'asc',
             filters,
           }}
-          render={({ props }) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          render={(params: any) => {
+            const props = params.props as StixCoreObjectsListQuery$data;
             if (
               props
               && props.stixCoreObjects
@@ -472,7 +488,7 @@ const StixCoreObjectsList = ({
                   rootRef={rootRef.current ?? undefined}
                   widgetId={widgetId}
                   pageSize={selection.number ?? 10}
-                  columns={columns}
+                  columns={columns as WidgetColumn[]}
                 />
               );
             }

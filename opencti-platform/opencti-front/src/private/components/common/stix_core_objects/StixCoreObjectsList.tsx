@@ -1,15 +1,14 @@
-import { ReactNode, useRef } from 'react';
-import { graphql } from 'react-relay';
+import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
+import { graphql, PreloadedQuery, usePreloadedQuery, useQueryLoader } from 'react-relay';
 import { getDefaultWidgetColumns } from '../../widgets/WidgetListsDefaultColumns';
 import { useFormatter } from '../../../../components/i18n';
-import { QueryRenderer } from '../../../../relay/environment';
 import { buildFiltersAndOptionsForWidgets } from '../../../../utils/filters/filtersUtils';
 import WidgetContainer from '../../../../components/dashboard/WidgetContainer';
 import WidgetNoData from '../../../../components/dashboard/WidgetNoData';
 import WidgetListCoreObjects from '../../../../components/dashboard/WidgetListCoreObjects';
 import Loader, { LoaderVariant } from '../../../../components/Loader';
 import type { Widget, WidgetColumn } from '../../../../utils/widget/widget';
-import { StixCoreObjectsListQuery$data } from './__generated__/StixCoreObjectsListQuery.graphql';
+import { FilterGroup, OrderingMode, StixCoreObjectsListQuery, StixCoreObjectsOrdering } from './__generated__/StixCoreObjectsListQuery.graphql';
 
 export const stixCoreObjectsListQuery = graphql`
   query StixCoreObjectsListQuery(
@@ -417,43 +416,88 @@ export const stixCoreObjectsListQuery = graphql`
   }
 `;
 
+interface StixCoreObjectsListComponentProps {
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  queryRef: PreloadedQuery<StixCoreObjectsListQuery>;
+  dataSelection: Widget['dataSelection'];
+  widgetId: string;
+};
+
+const StixCoreObjectsListComponent = ({
+  dataSelection,
+  widgetId,
+  rootRef,
+  queryRef,
+}: StixCoreObjectsListComponentProps) => {
+  const data = usePreloadedQuery(stixCoreObjectsListQuery, queryRef);
+  const selection = dataSelection[0];
+  const columns = selection.columns ?? getDefaultWidgetColumns('entities');
+  const edges = data?.stixCoreObjects?.edges ?? [];
+  return edges.length === 0 ? (
+    <WidgetNoData />
+  ) : (
+    <WidgetListCoreObjects
+      data={edges}
+      rootRef={rootRef.current ?? undefined}
+      widgetId={widgetId}
+      pageSize={selection.number ?? 10}
+      columns={[...columns]}
+    />
+  );
+};
 interface StixCoreObjectsListProps {
   title?: string;
   variant?: string;
   height?: number;
-  startDate?: string | null | undefined;
-  endDate?: string | null | undefined;
+  parameters: { title?: string };
+  popover?: ReactNode;
   dataSelection: Widget['dataSelection'];
   widgetId: string;
-  parameters?: { title?: string };
-  popover?: ReactNode;
+  startDate?: string | null | undefined;
+  endDate?: string | null | undefined;
 }
 
+const DATA_SELECTION_TYPES = ['Stix-Core-Object'];
+
 const StixCoreObjectsList = ({
-  title,
-  variant,
   height,
-  startDate,
-  endDate,
+  parameters,
+  variant,
+  popover,
+  title,
   dataSelection,
   widgetId,
-  parameters = {},
-  popover,
+  startDate,
+  endDate,
 }: StixCoreObjectsListProps) => {
   const { t_i18n } = useFormatter();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [stixCoreObjectsListQueryRef, loadStixCoreObjectsList] = useQueryLoader<StixCoreObjectsListQuery>(stixCoreObjectsListQuery);
   const selection = dataSelection[0];
-  const columns = selection.columns ?? getDefaultWidgetColumns('entities');
-  const dataSelectionTypes = ['Stix-Core-Object'];
-
-  const sortBy = selection.sort_by && selection.sort_by.length > 0
+  const orderBy = (selection.sort_by && selection.sort_by.length > 0
     ? selection.sort_by
-    : 'created_at';
+    : 'created_at') as StixCoreObjectsOrdering | null | undefined;
   const dateAttribute = selection.date_attribute && selection.date_attribute.length > 0
     ? selection.date_attribute
     : 'created_at';
-  const { filters } = buildFiltersAndOptionsForWidgets(selection.filters, { startDate, endDate, dateAttribute });
-
-  const rootRef = useRef(null);
+  const first = selection.number ?? 10;
+  const orderMode = (selection.sort_mode ?? 'asc') as OrderingMode;
+  const { filters } = useMemo(() => buildFiltersAndOptionsForWidgets(
+    selection.filters, { startDate, endDate, dateAttribute }),
+  [selection.filters, startDate, endDate, dateAttribute],
+  ) as { filters: FilterGroup | null | undefined };
+  const reloadData = useCallback(() => {
+    loadStixCoreObjectsList({
+      types: DATA_SELECTION_TYPES,
+      first,
+      orderBy,
+      orderMode,
+      filters,
+    });
+  }, [loadStixCoreObjectsList, first, orderBy, orderMode, filters]);
+  useEffect(() => {
+    reloadData();
+  }, [reloadData]);
 
   return (
     <WidgetContainer
@@ -464,40 +508,11 @@ const StixCoreObjectsList = ({
       action={popover}
     >
       <div ref={rootRef} style={{ height: '100%' }}>
-        <QueryRenderer
-          query={stixCoreObjectsListQuery}
-          variables={{
-            types: dataSelectionTypes,
-            first: selection.number ?? 10,
-            orderBy: sortBy,
-            orderMode: selection.sort_mode ?? 'asc',
-            filters,
-          }}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          render={(params: any) => {
-            const props = params.props as StixCoreObjectsListQuery$data;
-            if (
-              props
-              && props.stixCoreObjects
-              && props.stixCoreObjects.edges.length > 0
-            ) {
-              const data = props.stixCoreObjects.edges;
-              return (
-                <WidgetListCoreObjects
-                  data={data}
-                  rootRef={rootRef.current ?? undefined}
-                  widgetId={widgetId}
-                  pageSize={selection.number ?? 10}
-                  columns={columns as WidgetColumn[]}
-                />
-              );
-            }
-            if (props) {
-              return <WidgetNoData />;
-            }
-            return <Loader variant={LoaderVariant.inElement} />;
-          }}
-        />
+        {stixCoreObjectsListQueryRef && (
+          <Suspense fallback={<Loader variant={LoaderVariant.inElement} />}>
+            <StixCoreObjectsListComponent queryRef={stixCoreObjectsListQueryRef} rootRef={rootRef} dataSelection={dataSelection} widgetId={widgetId} />
+          </Suspense>
+        )}
       </div>
     </WidgetContainer>
   );

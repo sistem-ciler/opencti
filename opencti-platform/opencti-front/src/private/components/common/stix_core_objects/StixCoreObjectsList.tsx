@@ -471,7 +471,7 @@ const StixCoreObjectsList = ({
   widgetId,
   startDate,
   endDate,
-  autoRefresh = null,
+  autoRefresh = 5_000,
 }: StixCoreObjectsListProps) => {
   const { t_i18n } = useFormatter();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -496,6 +496,8 @@ const StixCoreObjectsList = ({
       orderBy,
       orderMode,
       filters,
+    }, {
+      fetchPolicy: 'store-and-network',
     });
   }, [loadStixCoreObjectsList, first, orderBy, orderMode, filters]);
   useEffect(() => {
@@ -508,7 +510,7 @@ const StixCoreObjectsList = ({
     <WidgetContainer
       padding="horizontal"
       height={height}
-      title={parameters.title ?? title ?? t_i18n('Entities list')}
+      title={parameters?.title ?? title ?? t_i18n('Entities list')}
       variant={variant}
       action={popover}
     >

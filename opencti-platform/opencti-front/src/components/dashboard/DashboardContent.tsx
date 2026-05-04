@@ -6,12 +6,16 @@ import DashboardViz from './DashboardViz';
 import type { DashboardLike } from './dashboard-types';
 import type { WidgetContext } from '../../utils/widget/widget';
 
-interface DashboardContentProps {
-  entity: DashboardLike;
-  isEditable: boolean;
+type DashboardContentProps = {
   helpers: ReturnType<typeof useDashboard>;
   context: WidgetContext;
-}
+} & ({
+  entity: DashboardLike;
+  isEditable: true;
+} | {
+  entity: Pick<DashboardLike, 'id' | 'manifest'>;
+  isEditable: false;
+});
 
 const DashboardContent = ({
   entity,

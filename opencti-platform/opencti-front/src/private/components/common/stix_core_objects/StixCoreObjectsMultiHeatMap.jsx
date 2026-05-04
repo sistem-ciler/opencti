@@ -8,6 +8,8 @@ import WidgetNoData from '../../../../components/dashboard/WidgetNoData';
 import WidgetContainer from '../../../../components/dashboard/WidgetContainer';
 import WidgetMultiHeatMap from '../../../../components/dashboard/WidgetMultiHeatMap';
 import Loader, { LoaderVariant } from '../../../../components/Loader';
+import useDashboardViz from '../../../../components/dashboard/useDashboardViz';
+import WidgetNoContextEntity from '../../../../components/dashboard/WidgetNoContextEntity';
 
 const stixCoreObjectsMultiHeatMapTimeSeriesQuery = graphql`
   query StixCoreObjectsMultiHeatMapTimeSeriesQuery(
@@ -38,12 +40,21 @@ const StixCoreObjectsMultiHeatMap = ({
   dataSelection,
   parameters = {},
   popover,
+  context,
 }) => {
   const { t_i18n } = useFormatter();
   const [chart, setChart] = useState();
+  const { resolvedDataSelection, isMissingContextEntity, isPreviewMode } = useDashboardViz({
+    perspective: 'entities',
+    dataSelection,
+    context,
+  });
 
   const renderContent = () => {
-    const timeSeriesParameters = dataSelection.map((selection) => {
+    if (isMissingContextEntity) {
+      return <WidgetNoContextEntity context={context} />;
+    }
+    const timeSeriesParameters = resolvedDataSelection.map((selection) => {
       return {
         field:
           selection.date_attribute && selection.date_attribute.length > 0
@@ -64,7 +75,7 @@ const StixCoreObjectsMultiHeatMap = ({
         }}
         render={({ props }) => {
           if (props && props.stixCoreObjectsMultiTimeSeries) {
-            const chartData = dataSelection
+            const chartData = resolvedDataSelection
               .map((selection, i) => ({
                 name: selection.label || t_i18n('Number of entities'),
                 data: props.stixCoreObjectsMultiTimeSeries[i].data.map(
@@ -107,6 +118,7 @@ const StixCoreObjectsMultiHeatMap = ({
       variant={variant}
       chart={chart}
       action={popover}
+      showPreviewTag={isPreviewMode}
     >
       {renderContent()}
     </WidgetContainer>

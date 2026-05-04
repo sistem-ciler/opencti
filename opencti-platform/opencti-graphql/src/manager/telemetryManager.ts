@@ -150,8 +150,8 @@ export const addUserLoginCount = () => {
   redisSetTelemetryAdd(TELEMETRY_USER_LOGIN, 1).catch((reason) => logApp.info('Error add user login in telemetry', { reason }));
 };
 
-export const addRetentionHistoryCreationCount = async () => {
-  await redisSetTelemetryAdd(TELEMETRY_RETENTION_HISTORY, 1);
+export const addRetentionHistoryCreationCount = () => {
+  redisSetTelemetryAdd(TELEMETRY_RETENTION_HISTORY, 1).catch((reason) => logApp.info('Error add retention history creation in telemetry', { reason }));
 };
 
 // End Region user event counters
